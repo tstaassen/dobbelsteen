@@ -1,0 +1,169 @@
+
+<!DOCTYPE html>
+<html lang=\"nl\">
+<head>
+  <meta charset=\"UTF-8\" />
+  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />
+  <title>Dobbelsteen (grafisch + vaste uitkomst) — v2</title>
+  <style>
+    :root{
+      --bg:#0f172a; --panel:#111827; --border:#1f2937; --accent:#2563eb; --muted:#94a3b8; --text:#e2e8f0;
+      --die:#fff; --pip:#0b1020;
+    }
+    *{box-sizing:border-box}
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background:var(--bg); color:var(--text); margin:0; }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 24px; }
+    h1 { font-size: 1.5rem; margin: 0 0 12px; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; }
+    .result { font-size: 2.25rem; text-align:center; margin: 8px 0 16px; font-weight:700; }
+    .btns { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+    button { background:var(--accent); color:white; border:none; padding:12px 16px; border-radius:10px; font-size:1rem; cursor:pointer; }
+    button.secondary { background:#374151; }
+    button:hover { filter: brightness(1.1); }
+    .row { display:flex; gap:12px; align-items:center; margin:8px 0; flex-wrap: wrap; }
+    label { font-size: .95rem; }
+    select, input[type=number] { background:#0b1020; color:#e5e7eb; border:1px solid #334155; border-radius:8px; padding:8px; }
+    .note { font-size: .9rem; color:var(--muted); }
+
+    /* Die visuals */
+    .die-wrap { display:flex; flex-direction:column; align-items:center; gap:12px; margin:16px 0; }
+    .die { width: 160px; height: 160px; background: var(--die); border-radius:20px; box-shadow: 0 10px 30px rgba(0,0,0,.35); border: 8px solid #e5e7eb; position: relative; }
+    .die-grid { display:grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); width:100%; height:100%; padding: 14px; gap: 6px; }
+    .pip { width: 28px; height: 28px; background: var(--pip); border-radius: 50%; margin:auto; opacity: 0; transition: opacity .15s ease; }
+    .die .num { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:800; font-size: 3.5rem; color:#111827; opacity:0; }
+
+    /* Show pips for faces 1..6 */
+    .die.v1 .c5 { opacity:1 }
+    .die.v2 .c1, .die.v2 .c9 { opacity:1 }
+    .die.v3 .c1, .die.v3 .c5, .die.v3 .c9 { opacity:1 }
+    .die.v4 .c1, .die.v4 .c3, .die.v4 .c7, .die.v4 .c9 { opacity:1 }
+    .die.v5 .c1, .die.v5 .c3, .die.v5 .c5, .die.v5 .c7, .die.v5 .c9 { opacity:1 }
+    .die.v6 .c1, .die.v6 .c3, .die.v6 .c4, .die.v6 .c6, .die.v6 .c7, .die.v6 .c9 { opacity:1 }
+
+    /* Non-d6: show number */
+    .die.v-other .pip { opacity:0 }
+    .die.v-other .num { opacity:1 }
+
+    /* Roll animation */
+    @keyframes roll {
+      0% { transform: rotate(0deg) translate(0,0) }
+      25% { transform: rotate(15deg) translate(4px,-3px) }
+      50% { transform: rotate(-12deg) translate(-5px,3px) }
+      75% { transform: rotate(8deg) translate(3px,1px) }
+      100% { transform: rotate(0deg) translate(0,0) }
+    }
+    .die.rolling { animation: roll .35s ease-in-out 1 }
+
+    /* Compact on small screens */
+    @media (max-width:420px) {
+      .die { width:140px; height:140px }
+      .pip { width: 24px; height: 24px }
+      .die .num { font-size: 3rem }
+    }
+  </style>
+</head>
+<body>
+  <div class=\"wrap\">
+    <h1>Dobbelsteen generator (grafisch + vaste uitkomst)</h1>
+    <div class=\"card\">
+      <div class=\"row\">
+        <label for=\"sides\">Aantal zijden:</label>
+        <input id=\"sides\" type=\"number\" value=\"6\" min=\"2\" />
+      </div>
+      <div class=\"row\">
+        <label for=\"fixed\">Vaste uitkomst (optioneel):</label>
+        <input id=\"fixed\" type=\"number\" value=\"6\" min=\"1\" />
+        <label><input type=\"checkbox\" id=\"force\" checked /> Forceer vaste uitkomst</label>
+      </div>
+      <p class=\"note\">Tip: tik op de dobbelsteen om te gooien. PWA-installatie werkt alleen via een webadres (https:// of http://), niet rechtstreeks vanuit een gedownload bestand.</p>
+
+      <div class=\"die-wrap\">
+        <div class=\"die\" id=\"die\" aria-label=\"Dobbelsteen\" role=\"img\" tabindex=\"0\">
+          <div class=\"die-grid\">
+            <span class=\"pip c1\"></span>
+            <span class=\"pip c2\"></span>
+            <span class=\"pip c3\"></span>
+            <span class=\"pip c4\"></span>
+            <span class=\"pip c5\"></span>
+            <span class=\"pip c6\"></span>
+            <span class=\"pip c7\"></span>
+            <span class=\"pip c8\"></span>
+            <span class=\"pip c9\"></span>
+          </div>
+          <div class=\"num\" id=\"dieNum\">—</div>
+        </div>
+        <div class=\"result\" id=\"result\">—</div>
+      </div>
+
+      <div class=\"btns\">
+        <button id=\"roll\">Gooi</button>
+        <button class=\"secondary\" id=\"reset\">Reset</button>
+        <button class=\"secondary\" id=\"install\">Toevoegen aan startscherm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const sidesEl = document.getElementById('sides');
+    const fixedEl = document.getElementById('fixed');
+    const forceEl = document.getElementById('force');
+    const resultEl = document.getElementById('result');
+    const dieEl = document.getElementById('die');
+    const dieNumEl = document.getElementById('dieNum');
+
+    function clampFixed() {
+      const sides = Math.max(2, parseInt(sidesEl.value || '6', 10));
+      sidesEl.value = sides;
+      let fixed = parseInt(fixedEl.value || '1', 10);
+      if (Number.isNaN(fixed)) fixed = 1;
+      fixed = Math.min(sides, Math.max(1, fixed));
+      fixedEl.value = fixed;
+    }
+
+    function renderDie(value, sides) {
+      // Reset classes
+      dieEl.classList.remove('v1','v2','v3','v4','v5','v6','v-other','rolling');
+      void dieEl.offsetWidth; // restart animation
+      dieEl.classList.add('rolling');
+
+      if (sides === 6) {
+        dieEl.classList.add('v' + value);
+        dieNumEl.textContent = '';
+      } else {
+        dieEl.classList.add('v-other');
+        dieNumEl.textContent = value;
+      }
+    }
+
+    function roll() {
+      clampFixed();
+      const sides = parseInt(sidesEl.value, 10);
+      const fixed = parseInt(fixedEl.value, 10);
+      const value = forceEl.checked ? fixed : (1 + Math.floor(Math.random() * sides));
+      resultEl.textContent = value;
+      renderDie(value, sides);
+      try { if (navigator.vibrate) navigator.vibrate([20, 30, 20]); } catch(e) {}
+    }
+
+    // Allow tap/keyboard on the die to roll
+    dieEl.addEventListener('click', roll);
+    dieEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); roll(); } });
+
+    document.getElementById('roll').addEventListener('click', roll);
+    document.getElementById('reset').addEventListener('click', () => {
+      sidesEl.value = 6; fixedEl.value = 6; forceEl.checked = true; resultEl.textContent = '—';
+      dieEl.classList.remove('v1','v2','v3','v4','v5','v6','v-other','rolling');
+      dieNumEl.textContent = '—';
+    });
+
+    // Install button: show tips when running from file://
+    const installBtn = document.getElementById('install');
+    installBtn.addEventListener('click', () => {
+      alert('Open dit bestand via een webadres (bijv. GitHub Pages) om \"Toevoegen aan startscherm\" als app te krijgen. Vanuit file:// werkt de PWA prompt niet.');
+    });
+
+    // Initial render to avoid blank state
+    (function init(){ clampFixed(); resultEl.textContent = '—'; renderDie(parseInt(fixedEl.value,10), parseInt(sidesEl.value,10)); })();
+  </script>
+</body>
+</html>
